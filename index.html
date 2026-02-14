@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="format-detection" content="telephone=no">
+    <title>MoonFlow - Pro</title>
+    <style>
+        :root {
+            --primary: #9d8df1;
+            --primary-light: #e0c3fc;
+            --bg-grad: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            --sat: env(safe-area-inset-top);
+            --sab: env(safe-area-inset-bottom);
+            --nav-height: 70px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+        body {
+            background: var(--bg-grad);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #5d5d6d;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: flex; flex-direction: column;
+        }
+
+        header {
+            padding-top: calc(15px + var(--sat));
+            padding-bottom: 10px;
+            text-align: center;
+            background: rgba(255,255,255,0.5);
+            backdrop-filter: blur(10px);
+            z-index: 20;
+        }
+        header h1 { font-size: 1.1rem; color: #888; letter-spacing: 2px; font-weight: 500; }
+
+        main {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 20px;
+            padding-bottom: calc(var(--nav-height) + var(--sab) + 20px);
+            position: relative;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .nav-bar {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            height: calc(var(--nav-height) + var(--sab));
+            background: rgba(255,255,255,0.9);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(0,0,0,0.05);
+            display: flex; justify-content: space-around;
+            padding-top: 10px; padding-bottom: var(--sab);
+            z-index: 100;
+        }
+
+        .nav-item { display: flex; flex-direction: column; align-items: center; font-size: 0.7rem; color: #bbb; transition: 0.2s; width: 60px; }
+        .nav-icon { font-size: 1.4rem; margin-bottom: 4px; }
+        .nav-item.active { color: var(--primary); transform: scale(1.05); }
+
+        .section { display: none; flex-direction: column; align-items: center; min-height: 100%; animation: fadeIn 0.3s ease; }
+        .section.active { display: flex; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* --- 1. 呼吸模块 (更新) --- */
+        .breath-viz {
+            width: 220px; height: 220px; border-radius: 50%;
+            background: linear-gradient(135deg, #e0c3fc, #8ec5fc);
+            display: flex; flex-direction: column; /* 改为纵向排列 */
+            justify-content: center; align-items: center;
+            color: #fff; 
+            box-shadow: 0 10px 40px rgba(142, 197, 252, 0.4);
+            margin: 30px 0; transition: transform 0.1s linear;
+        }
+        
+        .b-label { font-size: 1.8rem; font-weight: bold; line-height: 1.2; }
+        .b-timer { font-size: 1.5rem; font-weight: 300; margin-top: 5px; opacity: 0.9; font-variant-numeric: tabular-nums; }
+
+        .anim-inhale { transform: scale(1.3); transition: transform 4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .anim-hold { transform: scale(1.3); transition: none; }
+        .anim-exhale { transform: scale(1); transition: transform 8s cubic-bezier(0.4, 0, 0.2, 1); }
+        
+        .controls { width: 100%; max-width: 300px; display: flex; flex-direction: column; gap: 15px; }
+        .btn-main {
+            padding: 15px; border-radius: 30px; border: none; background: #fff;
+            color: var(--primary); font-size: 1rem; font-weight: 600;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05); cursor: pointer;
+        }
+        .btn-main:active { background: #f5f5f5; transform: scale(0.98); }
+
+        .music-panel {
+            margin-top: 20px; width: 100%; background: rgba(255,255,255,0.6);
+            border-radius: 20px; padding: 15px;
+        }
+        .music-grid { display: flex; justify-content: space-between; }
+        .music-opt {
+            width: 45px; height: 45px; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 1.4rem;
+            background: rgba(255,255,255,0.8); cursor: pointer; transition: 0.2s;
+            border: 2px solid transparent;
+        }
+        .music-opt.active { border-color: var(--primary); background: #fff; transform: translateY(-3px); box-shadow: 0 5px 10px rgba(157, 141, 241, 0.2); }
+
+        /* --- 2. 解压泡泡 --- */
+        .bubble-stage { width: 100%; display: flex; flex-direction: column; align-items: center; }
+        .pixel-grid {
+            display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; 
+            padding: 20px; background: rgba(255,255,255,0.4); border-radius: 20px; margin-bottom: 20px;
+        }
+        .pixel-cell { width: 32px; height: 32px; display: flex; justify-content: center; align-items: center; }
+        .bubble {
+            width: 100%; height: 100%;
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), var(--primary-light));
+            border-radius: 50%; box-shadow: inset 2px 2px 5px #fff, 1px 2px 4px rgba(0,0,0,0.1);
+            cursor: pointer; transition: all 0.2s;
+        }
+        .bubble.popped { transform: scale(1.4); opacity: 0; pointer-events: none; }
+        .color-0 .bubble { background: radial-gradient(circle at 30% 30%, #fff, #ff9a9e); }
+        .color-1 .bubble { background: radial-gradient(circle at 30% 30%, #fff, #a18cd1); }
+        .color-2 .bubble { background: radial-gradient(circle at 30% 30%, #fff, #84fab0); }
+        .color-3 .bubble { background: radial-gradient(circle at 30% 30%, #fff, #fccb90); }
+
+        /* --- 3. 树洞 --- */
+        .journal-box { width: 100%; height: 60vh; display: flex; flex-direction: column; perspective: 1000px; }
+        textarea {
+            flex: 1; border: none; border-radius: 20px; padding: 20px;
+            background: rgba(255,255,255,0.7); font-size: 1rem; color: #555; resize: none; outline: none;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.02); margin-bottom: 20px;
+            transition: all 0.3s; transform-origin: top center;
+        }
+        .action-row { display: flex; gap: 15px; }
+        .btn-burn { background: #ffcfcf; color: #d65a5a; }
+        .btn-save { background: #dcd6f7; color: #6a5acd; }
+        
+        @keyframes shredEffect {
+            0% { transform: translateY(0); opacity: 1; }
+            10% { transform: skew(2deg) translateY(5px); }
+            20% { transform: skew(-2deg) translateY(10px); }
+            30% { transform: skew(1deg) translateY(15px); }
+            100% { transform: translateY(150%) scaleY(0.5); opacity: 0; }
+        }
+        .shredding {
+            animation: shredEffect 1.2s forwards ease-in;
+            background-image: repeating-linear-gradient(90deg, rgba(255,255,255,0.7) 0px, rgba(255,255,255,0.7) 10px, rgba(0,0,0,0.05) 10px, rgba(0,0,0,0.05) 12px) !important;
+            color: transparent !important;
+        }
+
+        /* --- 4. 抱抱卡片 --- */
+        .card-stage { perspective: 1000px; width: 100%; padding: 20px 0; display: flex; justify-content: center; }
+        .card {
+            width: 90%; min-height: 400px; background: #fff; border-radius: 25px;
+            padding: 40px 30px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            text-align: center; box-shadow: 0 15px 40px rgba(0,0,0,0.08);
+            position: relative; transition: transform 0.2s;
+        }
+        .card:active { transform: scale(0.97); }
+        .card-text { font-size: 1.25rem; line-height: 1.6; color: #666; }
+
+        .toast {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8); color: #fff; padding: 12px 25px; border-radius: 25px;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s; z-index: 200; font-size: 0.9rem;
+        }
+        .toast.show { opacity: 1; }
+
+    </style>
+</head>
+<body>
+
+    <header><h1>MoonFlow</h1></header>
+
+    <main>
+        <!-- 呼吸 -->
+        <section id="s-breath" class="section active">
+            <!-- 增加倒计时显示 -->
+            <div class="breath-viz" id="b-viz">
+                <div class="b-label" id="b-label">吸气</div>
+                <div class="b-timer" id="b-timer"></div>
+            </div>
+            
+            <div style="margin-bottom:20px; color:#666; min-height:1.2em;" id="b-text">准备开始...</div>
+            
+            <div class="controls">
+                <button class="btn-main" id="btn-start-breath" onclick="toggleBreath()">开始 4-7-8 呼吸</button>
+            </div>
+
+            <div class="music-panel">
+                <div style="text-align:center; font-size:0.8rem; color:#aaa; margin-bottom:10px;">点击图标开启白噪音</div>
+                <div class="music-grid">
+                    <div class="music-opt" onclick="toggleNoise('rain', this)">🌧️</div>
+                    <div class="music-opt" onclick="toggleNoise('ocean', this)">🌊</div>
+                    <div class="music-opt" onclick="toggleNoise('night', this)">🦗</div>
+                    <div class="music-opt" onclick="toggleNoise('fire', this)">🔥</div>
+                    <div class="music-opt" style="color:#ff6b6b" onclick="stopAudio()">🔇</div>
+                </div>
+            </div>
+            <div style="font-size:0.7rem; color:#ccc; margin-top:20px; text-align:center;">
+                * 请确保手机未处于静音模式
+            </div>
+        </section>
+
+        <!-- 解压 -->
+        <section id="s-bubble" class="section">
+            <div style="margin-bottom:10px; color:#888;">点击戳破泡泡</div>
+            <div class="bubble-stage">
+                <div class="pixel-grid" id="pixel-grid"></div>
+            </div>
+            <button class="btn-main" style="width:200px;" onclick="loadRandomShape()">换一个图案</button>
+            <div style="margin-top:10px; font-size:0.8rem; color:#aaa;" id="shape-name"></div>
+        </section>
+
+        <!-- 树洞 -->
+        <section id="s-journal" class="section">
+            <div class="journal-box">
+                <textarea id="j-input" placeholder="写下你的烦恼..."></textarea>
+                <div class="action-row">
+                    <button class="btn-main btn-burn" onclick="handleJournal('burn')">🌪️ 粉碎</button>
+                    <button class="btn-main btn-save" onclick="handleJournal('save')">💜 存入</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 抱抱 -->
+        <section id="s-card" class="section">
+            <div class="card-stage">
+                <div class="card" onclick="newCard()">
+                    <div class="card-text" id="card-content">PMDD 不是你的错，<br>风暴终会过去。</div>
+                    <div style="position:absolute; bottom:20px; font-size:0.8rem; color:#ddd;">点击切换</div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div class="toast" id="toast">提示信息</div>
+
+    <nav class="nav-bar">
+        <div class="nav-item active" onclick="go('breath', this)"><div class="nav-icon">🌬️</div>呼吸</div>
+        <div class="nav-item" onclick="go('bubble', this)"><div class="nav-icon">🫧</div>解压</div>
+        <div class="nav-item" onclick="go('journal', this)"><div class="nav-icon">📝</div>树洞</div>
+        <div class="nav-item" onclick="go('card', this)"><div class="nav-icon">🫂</div>抱抱</div>
+    </nav>
+
+    <script>
+        const $ = id => document.getElementById(id);
+
+        // --- 音频引擎 (增加呼吸音合成) ---
+        let audioCtx = null;
+        let activeNodes = []; // 白噪音节点
+        let breathNode = null; // 呼吸音节点
+        
+        let isBreathing = false;
+        let breathTimer;    // 阶段切换定时器
+        let countInterval;  // 秒数倒计时定时器
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function stopAudio(updateUI = true) {
+            if (audioCtx) {
+                activeNodes.forEach(n => { try { n.stop(); n.disconnect(); } catch(e){} });
+                activeNodes = [];
+                stopBreathSound(); // 同时停止呼吸声
+            }
+            if(window.speechSynthesis) window.speechSynthesis.cancel();
+            if(updateUI) {
+                document.querySelectorAll('.music-opt').forEach(el => el.classList.remove('active'));
+            }
+        }
+
+        // 播放合成的呼吸声 (Inhale/Exhale)
+        function playBreathTone(type, duration) {
+            if(!audioCtx) return;
+            stopBreathSound(); // 清除上一个
+
+            // 创建粉红噪音作为呼吸源
+            const bufferSize = audioCtx.sampleRate * duration;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            let b0=0, b1=0, b2=0; 
+            for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                b0 = 0.99886 * b0 + white * 0.0555179;
+                b1 = 0.99332 * b1 + white * 0.0750759;
+                b2 = 0.96900 * b2 + white * 0.1538520;
+                data[i] = (b0 + b1 + b2 + white * 0.5387483) * 0.11; 
+                data[i] *= 5; // 放大一点音量
+            }
+
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+
+            // 低通滤波器模拟风声变化
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.Q.value = 1;
+
+            const gain = audioCtx.createGain();
+            
+            // 连接
+            noise.connect(filter).connect(gain).connect(audioCtx.destination);
+            
+            const now = audioCtx.currentTime;
+            
+            if (type === 'in') {
+                // 吸气：频率升高，音量渐强
+                filter.frequency.setValueAtTime(100, now);
+                filter.frequency.exponentialRampToValueAtTime(800, now + duration);
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.8, now + duration);
+            } else if (type === 'out') {
+                // 呼气：频率降低，音量渐弱
+                filter.frequency.setValueAtTime(800, now);
+                filter.frequency.exponentialRampToValueAtTime(100, now + duration);
+                gain.gain.setValueAtTime(0.8, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + duration);
+            } else {
+                // 屏息：静音
+                return;
+            }
+
+            noise.start();
+            breathNode = { src: noise, gain: gain };
+        }
+
+        function stopBreathSound() {
+            if(breathNode) {
+                try {
+                    breathNode.src.stop();
+                    breathNode.src.disconnect();
+                } catch(e){}
+                breathNode = null;
+            }
+        }
+
+        function toggleNoise(type, el) {
+            initAudio(); 
+            if (el.classList.contains('active')) { stopAudio(true); return; }
+            stopAudio(true); el.classList.add('active');
+            if (!audioCtx) return;
+            let src, gain, filter;
+            // 白噪音逻辑保持不变
+            if (type === 'rain') {
+                const buf = audioCtx.createBuffer(1, audioCtx.sampleRate*2, audioCtx.sampleRate);
+                const d = buf.getChannelData(0);
+                let b0=0,b1=0,b2=0; for(let i=0;i<d.length;i++){const w=Math.random()*2-1;b0=0.99886*b0+w*0.0555179;b1=0.99332*b1+w*0.0750759;b2=0.96900*b2+w*0.1538520;d[i]=(b0+b1+b2+w*0.5387483)*0.11*3.5;}
+                src=audioCtx.createBufferSource(); src.buffer=buf; src.loop=true; gain=audioCtx.createGain(); gain.gain.value=0.4;
+                src.connect(gain).connect(audioCtx.destination); src.start(); activeNodes.push(src);
+            } else if (type === 'ocean') {
+                const buf=audioCtx.createBuffer(1,audioCtx.sampleRate*4,audioCtx.sampleRate); const d=buf.getChannelData(0); let l=0; for(let i=0;i<d.length;i++){const w=Math.random()*2-1;d[i]=(l+(0.02*w))/1.02;l=d[i];d[i]*=3.5;}
+                src=audioCtx.createBufferSource(); src.buffer=buf; src.loop=true; filter=audioCtx.createBiquadFilter(); filter.type='lowpass'; filter.frequency.value=400;
+                const lfo=audioCtx.createOscillator(); lfo.frequency.value=0.1; const lg=audioCtx.createGain(); lg.gain.value=300; lfo.connect(lg).connect(filter.frequency); lfo.start(); activeNodes.push(lfo);
+                gain=audioCtx.createGain(); gain.gain.value=0.8; src.connect(filter).connect(gain).connect(audioCtx.destination); src.start(); activeNodes.push(src);
+            } else if (type === 'night') {
+                const c=audioCtx.createOscillator(); c.frequency.value=4500; const m=audioCtx.createOscillator(); m.frequency.value=25; const mg=audioCtx.createGain(); mg.gain.value=1000; const g=audioCtx.createGain(); g.gain.value=0.03;
+                m.connect(mg).connect(c.frequency); c.connect(g).connect(audioCtx.destination); m.start(); c.start(); activeNodes.push(m,c);
+            } else if (type === 'fire') {
+                const buf=audioCtx.createBuffer(1,audioCtx.sampleRate*3,audioCtx.sampleRate); const d=buf.getChannelData(0); for(let i=0;i<d.length;i++)d[i]=Math.random()>0.995?(Math.random()*2-1)*0.8:0;
+                src=audioCtx.createBufferSource(); src.buffer=buf; src.loop=true; gain=audioCtx.createGain(); gain.gain.value=0.8; src.connect(gain).connect(audioCtx.destination); src.start(); activeNodes.push(src);
+            }
+        }
+
+        function playPop() {
+            initAudio();
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.frequency.setValueAtTime(800, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime+0.15);
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime+0.15);
+            osc.connect(gain).connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime+0.2);
+        }
+
+        // --- 呼吸逻辑 (增加倒计时显示) ---
+        function toggleBreath() { isBreathing ? stopBreath() : startBreath(); }
+
+        function speak(text) {
+            if(!window.speechSynthesis) return;
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text); u.lang = 'zh-CN'; u.rate = 0.8; window.speechSynthesis.speak(u);
+        }
+
+        function runTimer(duration) {
+            clearInterval(countInterval);
+            let count = 1;
+            $('b-timer').innerText = count;
+            countInterval = setInterval(() => {
+                count++;
+                if (count <= duration) {
+                    $('b-timer').innerText = count;
+                }
+            }, 1000);
+        }
+
+        function startBreath() {
+            initAudio();
+            isBreathing = true;
+            $('btn-start-breath').innerText = "停止练习"; $('btn-start-breath').style.color = "#999";
+            
+            const dummy = new SpeechSynthesisUtterance(''); window.speechSynthesis.speak(dummy);
+            setTimeout(() => { speak("准备开始"); }, 100);
+            runBreathLoop();
+        }
+
+        function stopBreath() {
+            isBreathing = false;
+            clearTimeout(breathTimer);
+            clearInterval(countInterval); // 停止倒计时
+            stopBreathSound(); // 停止呼吸音
+
+            $('b-viz').className = 'breath-viz';
+            $('b-label').innerText = "吸气";
+            $('b-timer').innerText = "";
+            $('b-text').innerText = "准备开始...";
+            $('btn-start-breath').innerText = "开始 4-7-8 呼吸";
+            $('btn-start-breath').style.color = "var(--primary)";
+            window.speechSynthesis.cancel();
+        }
+
+        function runBreathLoop() {
+            if(!isBreathing) return;
+            // 1. 吸气 (4s)
+            $('b-viz').className = 'breath-viz anim-inhale';
+            $('b-label').innerText = "吸";
+            $('b-text').innerText = "吸气 4秒";
+            playBreathTone('in', 4); // 播放吸气声
+            speak("吸气");
+            runTimer(4); // 倒计时
+            
+            breathTimer = setTimeout(() => {
+                if(!isBreathing) return;
+                // 2. 屏息 (7s)
+                stopBreathSound(); // 屏息无声
+                $('b-viz').className = 'breath-viz anim-hold';
+                $('b-label').innerText = "停";
+                $('b-text').innerText = "屏息 7秒";
+                speak("屏住呼吸");
+                runTimer(7);
+
+                breathTimer = setTimeout(() => {
+                    if(!isBreathing) return;
+                    // 3. 呼气 (8s)
+                    $('b-viz').className = 'breath-viz anim-exhale';
+                    $('b-label').innerText = "呼";
+                    $('b-text').innerText = "呼气 8秒";
+                    playBreathTone('out', 8); // 播放呼气声
+                    speak("慢慢呼气");
+                    runTimer(8);
+
+                    breathTimer = setTimeout(() => {
+                        if(!isBreathing) return;
+                        runBreathLoop();
+                    }, 8000);
+                }, 7000);
+            }, 4000);
+        }
+
+        // --- 其他模块 (保持不变) ---
+        const SHAPES = [
+            {n:"爱心",m:["000000000","011000110","111101111","111111111","011111110","001111100","000111000","000010000","000000000"]},
+            {n:"笑脸",m:["001111100","010000010","101000101","100000001","100000001","101000101","010111010","001000100","000000000"]},
+            {n:"小猫",m:["000000000","100000001","110000011","111111111","101111101","111111111","011111110","001111100","000000000"]},
+            {n:"小狗",m:["001000100","011101110","111111111","100111001","100111001","111111111","001111100","000111000","000010000"]},
+            {n:"兔子",m:["001000100","001000100","001101100","001111100","010111010","100111001","100111001","011111110","000111000"]},
+            {n:"星星",m:["000010000","000010000","011010110","001111100","111111111","011111110","001101100","010000010","100000001"]},
+            {n:"月亮",m:["000011100","000110000","001100000","001100000","001100000","001100011","000110010","000011110","000000000"]},
+            {n:"太阳",m:["100010001","010010010","001111100","001111100","111111111","001111100","001111100","010010010","100010001"]},
+            {n:"云朵",m:["000000000","000011000","000111100","001111110","011111111","111111111","011111110","000000000","000000000"]},
+            {n:"花朵",m:["000100000","001110000","011111000","001110000","000100100","000101110","000100100","000100000","001110000"]}
+        ];
+        function loadRandomShape() {
+            const grid=$('pixel-grid'); grid.innerHTML=''; const s=SHAPES[Math.floor(Math.random()*SHAPES.length)];
+            $('shape-name').innerText="当前图案: "+s.n; const cc='color-'+Math.floor(Math.random()*4); grid.className='pixel-grid '+cc;
+            for(let r=0;r<9;r++){for(let c=0;c<9;c++){const cell=document.createElement('div');cell.className='pixel-cell';if(s.m[r][c]==='1'){const b=document.createElement('div');b.className='bubble';const size=26+Math.random()*6;b.style.width=size+'px';b.style.height=size+'px';b.onclick=function(){playPop();if(navigator.vibrate)navigator.vibrate(10);this.classList.add('popped');};cell.appendChild(b);}grid.appendChild(cell);}}
+        }
+        loadRandomShape();
+
+        function showToast(msg){const t=$('toast');t.innerText=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2000);}
+        function handleJournal(type) {
+            const inp=$('j-input'); if(type==='save'){if(inp.value.trim()){localStorage.setItem('pmdd_v5',inp.value);showToast("已存入手机");}}
+            else{if(!inp.value.trim())return;inp.classList.add('shredding');setTimeout(()=>{inp.value='';inp.classList.remove('shredding');localStorage.removeItem('pmdd_v5');showToast("烦恼已粉碎");},1200);}
+        }
+        const _s=localStorage.getItem('pmdd_v5');if(_s)$('j-input').value=_s;
+
+        const msgs = ["堡堡，PMDD不是你的错，是荷尔蒙在恶作剧。","徐倩，你不需要每时每刻都完美。","堡，今天的眼泪是为了明天的彩虹。","允许自己休息。","堡，风暴终会过去，你比想象中更坚强。","徐倩，抱抱自己。","深呼吸，我是安全的。","堡，痛苦是暂时的，爱是永恒的。","给自己泡杯热茶。","不必强迫自己快乐。","徐倩，你值得被温柔以待。","慢下来，世界会等你的。","每一口呼吸都在带走焦虑，你是最棒的，堡。","我原谅自己今天的失控。","给自己买束花吧。","接受帮助不是软弱，是智慧。","你可以哭，哭也是一种排毒。","听一首喜欢的歌。","写下来，把烦恼关进纸里。","不需要为“没有理由”的难过找借口，允许自己单纯地不舒服","哪怕今天是阴天，也请记得乌云背后永远有光，你内心也有","哪怕全世界都不理解你，你也要理解那个在激素风暴里挣扎的自己，至少我会一直理解包容你","此时此刻的绝望感是暂时的，它就像暴风雨，终会过去","堡，别苛责自己在低谷时的表现，你已经是在极限中尽力生存的英雄","徐倩，你值得拥有不附加任何条件的原谅，尤其是在对自己感到失望的时候，我会一直在你身后","情绪会来，也会走，它只是你的一部分，而不是你的全部","像最好的朋友那样安慰自己。"];
+        function newCard(){const el=$('card-content');el.style.opacity=0;setTimeout(()=>{el.innerText=msgs[Math.floor(Math.random()*msgs.length)];el.style.opacity=1;},200);}
+        
+        function go(id, el){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));$('s-'+id).classList.add('active');document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));el.classList.add('active');if(id!=='breath')stopBreath();}
+    </script>
+</body>
+</html>
